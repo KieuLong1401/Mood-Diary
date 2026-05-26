@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0"
+		/>
+		<title>Dynamic Pixel Journal</title>
+		<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+		<link
+			rel="preconnect"
+			href="https://fonts.googleapis.com"
+		/>
+		<link
+			rel="preconnect"
+			href="https://fonts.gstatic.com"
+			crossorigin
+		/>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			body {
+				font-family: 'Space Grotesk', sans-serif;
+			}
+		</style>
+	</head>
+	<body
+		class="bg-stone-100 text-stone-800 min-h-screen flex flex-col items-center justify-between p-6"
+	>
+		<header class="text-center my-6">
+			<h1 class="text-3xl font-bold tracking-tight">Pixel Mood Tracker ✨</h1>
+			<p class="text-stone-500 mt-1 text-sm">
+				Click any pixel to log your mood and write a journal entry for that date.
+			</p>
+		</header>
+
+		<main
+			class="w-full max-w-md bg-white p-6 rounded-2xl shadow-sm border border-stone-200/60 flex flex-col gap-6"
+		>
+			<section>
+				<div class="flex justify-between items-center mb-4">
+					<h2 class="text-xs font-semibold uppercase tracking-wider text-stone-400">
+						30-Day Calendar
+					</h2>
+					<button
+						onclick="clearTracker()"
+						class="text-[10px] text-red-400 hover:underline cursor-pointer"
+					>
+						Reset All
+					</button>
+				</div>
+
+				<div
+					id="pixel-grid"
+					class="grid grid-cols-6 gap-2 p-2 bg-stone-50 rounded-xl border border-stone-100"
+				></div>
+			</section>
+		</main>
+
+		<div
+			id="edit-modal"
+			class="fixed inset-0 bg-black/40 backdrop-blur-xs hidden flex items-center justify-center p-4 z-50"
+		>
+			<div
+				class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-stone-200 flex flex-col gap-4"
+			>
+				<div class="flex justify-between items-center">
+					<div class="flex flex-col">
+						<h3 class="text-lg font-bold">Edit Entry</h3>
+						<p
+							id="modal-date-subtitle"
+							class="text-xs text-stone-400 font-medium"
+						></p>
+					</div>
+					<button
+						onclick="closeModal()"
+						class="text-stone-400 hover:text-stone-600 cursor-pointer text-xl"
+					>
+						&times;
+					</button>
+				</div>
+
+				<div>
+					<label
+						class="text-xs font-semibold uppercase tracking-wider text-stone-400 block mb-2"
+						>Select Mood</label
+					>
+					<div class="flex gap-2">
+						<button
+							onclick="updateModalMood('#fde047')"
+							class="w-8 h-8 rounded-lg bg-yellow-300 border border-black/5 cursor-pointer modal-mood-btn"
+							data-color="#fde047"
+							title="Happy"
+						></button>
+						<button
+							onclick="updateModalMood('#86efac')"
+							class="w-8 h-8 rounded-lg bg-green-300 border border-black/5 cursor-pointer modal-mood-btn"
+							data-color="#86efac"
+							title="Peaceful"
+						></button>
+						<button
+							onclick="updateModalMood('#93c5fd')"
+							class="w-8 h-8 rounded-lg bg-blue-300 border border-black/5 cursor-pointer modal-mood-btn"
+							data-color="#93c5fd"
+							title="Neutral"
+						></button>
+						<button
+							onclick="updateModalMood('#fca5a5')"
+							class="w-8 h-8 rounded-lg bg-red-300 border border-black/5 cursor-pointer modal-mood-btn"
+							data-color="#fca5a5"
+							title="Stressed"
+						></button>
+						<button
+							onclick="updateModalMood('#cbd5e1')"
+							class="w-8 h-8 rounded-lg bg-slate-300 border border-black/5 cursor-pointer modal-mood-btn"
+							data-color="#cbd5e1"
+							title="Tired"
+						></button>
+					</div>
+				</div>
+
+				<div>
+					<label
+						for="journal-input"
+						class="text-xs font-semibold uppercase tracking-wider text-stone-400 block mb-2"
+						>Journal Note</label
+					>
+					<textarea
+						id="journal-input"
+						rows="3"
+						class="w-full text-sm p-3 bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:border-stone-400 resize-none text-stone-700"
+						placeholder="How's this day going? Write something..."
+					></textarea>
+				</div>
+
+				<div class="flex gap-2 mt-2">
+					<button
+						onclick="closeModal()"
+						class="flex-1 py-2 text-sm font-semibold bg-stone-100 hover:bg-stone-200 rounded-xl cursor-pointer transition-colors text-stone-600"
+					>
+						Cancel
+					</button>
+					<button
+						onclick="saveModalChanges()"
+						class="flex-1 py-2 text-sm font-semibold bg-stone-800 hover:bg-stone-900 text-white rounded-xl cursor-pointer transition-colors"
+					>
+						Save
+					</button>
+				</div>
+			</div>
+		</div>
+
+		<footer class="text-center my-4 text-xs text-stone-400">Made with 🤍 & Vibe Coding</footer>
+
+		<script>
+			const TOTAL_DAYS = 30
+			const DEFAULT_COLOR = '#e7e5e4' // Neutral gray for unlogged days
+
+			const gridContainer = document.getElementById('pixel-grid')
+			const editModal = document.getElementById('edit-modal')
+			const modalDateSubtitle = document.getElementById('modal-date-subtitle')
+			const journalInput = document.getElementById('journal-input')
+
+			// Core logic to handle persistent data binding with dynamic dates
+			// We save data as a key-value pair in LocalStorage, where Key = specific date string (YYYY-MM-DD)
+			let trackerStorage = JSON.parse(localStorage.getItem('pixelCalendarData')) || {}
+
+			let activeEditingDateStr = null
+			let selectedModalColor = DEFAULT_COLOR
+
+			// Helper: Generate an array of 30 date strings starting from today
+			function getTimelineDates() {
+				const dates = []
+				for (let i = 0; i < TOTAL_DAYS; i++) {
+					const d = new Date()
+					d.setDate(d.getDate() + i)
+					dates.push(d)
+				}
+				return dates
+			}
+
+			// Format Date helper to clean printable string (e.g., "May 26, 2026")
+			function formatFriendlyDate(dateObj) {
+				return dateObj.toLocaleDateString('en-US', {
+					month: 'short',
+					day: 'numeric',
+					year: 'numeric',
+				})
+			}
+
+			// Format Date to ISO standard string as a stable database key (YYYY-MM-DD)
+			function toStandardKey(dateObj) {
+				return dateObj.toISOString().split('T')[0]
+			}
+
+			// Render pixels onto the DOM
+			function renderGrid() {
+				gridContainer.innerHTML = ''
+				const timeline = getTimelineDates()
+
+				timeline.forEach((date) => {
+					const dateKey = toStandardKey(date)
+					const friendlyStr = formatFriendlyDate(date)
+
+					// Fetch existing logged data or fallback to defaults
+					const dayData = trackerStorage[dateKey] || { color: DEFAULT_COLOR, note: '' }
+
+					const pixel = document.createElement('button')
+					pixel.className =
+						'aspect-square rounded-md transition-all duration-300 border border-black/5 relative group cursor-pointer hover:scale-105 active:scale-95'
+					pixel.style.backgroundColor = dayData.color
+					pixel.onclick = () => openModal(dateKey, friendlyStr)
+
+					const hasNoteIndicator = dayData.note ? ' 📝' : ''
+
+					// Tooltip displays the actual calendar date
+					pixel.innerHTML = `<span class="absolute bottom-full left-1/2 transform -translate-x-1/2 bg-stone-800 text-white text-[10px] py-0.5 px-1.5 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none mb-1 z-10 whitespace-nowrap">${friendlyStr}${hasNoteIndicator}</span>`
+
+					gridContainer.appendChild(pixel)
+				})
+			}
+
+			// Modal Controllers
+			function openModal(dateKey, friendlyStr) {
+				activeEditingDateStr = dateKey
+				const dayData = trackerStorage[dateKey] || { color: DEFAULT_COLOR, note: '' }
+
+				modalDateSubtitle.innerText = friendlyStr
+				journalInput.value = dayData.note
+				selectedModalColor = dayData.color
+
+				highlightModalMoodBtn(selectedModalColor)
+				editModal.classList.remove('hidden')
+			}
+
+			function closeModal() {
+				editModal.classList.add('hidden')
+				activeEditingDateStr = null
+			}
+
+			function updateModalMood(color) {
+				selectedModalColor = color
+				highlightModalMoodBtn(color)
+			}
+
+			function highlightModalMoodBtn(color) {
+				const buttons = document.querySelectorAll('.modal-mood-btn')
+				buttons.forEach((btn) => {
+					if (btn.getAttribute('data-color') === color) {
+						btn.classList.add('ring-2', 'ring-stone-800', 'ring-offset-2')
+					} else {
+						btn.classList.remove('ring-2', 'ring-stone-800', 'ring-offset-2')
+					}
+				})
+			}
+
+			function saveModalChanges() {
+				if (activeEditingDateStr !== null) {
+					// Initialize object if it doesn't exist
+					if (!trackerStorage[activeEditingDateStr]) {
+						trackerStorage[activeEditingDateStr] = {}
+					}
+
+					trackerStorage[activeEditingDateStr].color = selectedModalColor
+					trackerStorage[activeEditingDateStr].note = journalInput.value.trim()
+
+					saveToLocalStorage()
+					renderGrid()
+					closeModal()
+				}
+			}
+
+			function saveToLocalStorage() {
+				localStorage.setItem('pixelCalendarData', JSON.stringify(trackerStorage))
+			}
+
+			function clearTracker() {
+				if (confirm('Are you sure you want to completely clear your tracker history?')) {
+					trackerStorage = {}
+					saveToLocalStorage()
+					renderGrid()
+				}
+			}
+
+			// Bootstrap execution
+			renderGrid()
+		</script>
+	</body>
+</html>
